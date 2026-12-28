@@ -4,6 +4,5 @@ Aplicación de consola en C# para gestionar servicios informáticos , extras, de
 
 ## Instucciones de ejecución
 1. Abre una terminal dentro de la carpeta del proyecto
-2. Ejecuta 
-    ```bash
+2. Ejecuta :
     dotnet run
