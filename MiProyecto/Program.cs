@@ -7,12 +7,13 @@ using System.Collections;
 string[] nombresServicios = { "Formateo y Sistema Operativo", "Limpieza de Disco", "Diagnóstico de hardware" };
 double[] preciosServicios = { 40.00, 25.00, 15.00 };
 
-string[] nombresExtras = { "Backup de datos", "Licencia Anticçvirus", "Cambio de pasta térmica" };
+string[] nombresExtras = { "Backup de datos", "Licencia Anticvirus", "Cambio de pasta térmica" };
 double[] preciosExtras = { 15.00, 20.00, 10.00 };
 
 string [] nombresModalidades = { "Normal", "Urgente" };
 double [] suplementosModalidades = { 0.00, 20.00 };
 
+int contadorOperaciones = 0;
 int opcionMenu;
 
 //=======================================
@@ -28,17 +29,30 @@ do
         case 1:
             string cliente =LeerTextoObligatorio("Introduce el nombre del cliente: ");
             int idxServicio = SeleccionarCatalogo("SERVICIOS PRINCIPALES", nombresServicios,preciosServicios);
-            int idcModalidad = SeleccionarCatalogo("Tipo de atención", nombresModalidades, suplementosModalidades);
+            int idxModalidad = SeleccionarCatalogo("Tipo de atención", nombresModalidades, suplementosModalidades);
 
             string motivoUrgencia = "Estandar";
-            if (idcModalidad == 1)
+            if (idxModalidad == 1)
             {
                 motivoUrgencia = LeerTextoObligatorio("Motivo de la urgencia: ");
             }
 
             ArrayList extrasSeleccionados = GestionarExtras(nombresExtras, preciosExtras);
 
-            Console.WriteLine($"\n[Prueba Dia 1] Cliente: {cliente} | Servicio: {nombresServicios[idxServicio]} | Modalidad: {nombresModalidades[idcModalidad]} | Extras elegidos: {extrasSeleccionados.Count}");
+
+            double subtotalExtras = CalcularTotalExtras(extrasSeleccionados, preciosExtras);
+            double descuento = CalcularDescuento(preciosServicios[idxServicio] + subtotalExtras);
+            double totalPagar = CalcularTotalFinal(preciosServicios[idxServicio], subtotalExtras, descuento, suplementosModalidades[idxModalidad]);
+
+            MostrarDesglosePrevio(cliente, nombresServicios[idxServicio], preciosServicios[idxServicio], extrasSeleccionados,nombresExtras, preciosExtras,descuento, nombresModalidades[idxModalidad], suplementosModalidades[idxModalidad], totalPagar);
+
+            double dineroEntregado = ValidarPago(totalPagar);
+            double cambio = dineroEntregado - totalPagar;
+
+            contadorOperaciones++;
+            string ticket = GenerarJustificante(contadorOperaciones, cliente, nombresServicios[idxServicio], preciosServicios[idxServicio], extrasSeleccionados, nombresExtras, preciosExtras, descuento, nombresModalidades[idxModalidad], motivoUrgencia, suplementosModalidades[idxModalidad], totalPagar, dineroEntregado, cambio);
+
+            Console.WriteLine(ticket);
             break;
 
         case 2:
@@ -135,9 +149,106 @@ static ArrayList GestionarExtras(string[] nombresExtras, double[] preciosExtras)
                 seleccionados.Add(indiceExtra);
                 Console.WriteLine($"Añadido: {nombresExtras[indiceExtra]}");
             }
-            Console.WriteLine($"-> Extras seleccionados actualmente: {seleccionados.Count}");
+            double totalProv = CalcularTotalExtras(seleccionados, preciosExtras);
+            Console.WriteLine($"-> Extras seleccionados actualmente: {seleccionados.Count} | Subtotal extras: {totalProv:F2} €");
         }
     } while (opcion != nombresExtras.Length + 1);
 
     return seleccionados;
+}
+static double CalcularTotalExtras(ArrayList seleccionados, double[] preciosExtras)
+{
+    double suma = 0;
+    foreach (object item in seleccionados)
+    {
+        int idx = (int)item;
+        suma += preciosExtras[idx];
+    }
+    return suma;
+}
+
+static double CalcularDescuento(double subtotal)
+{
+    if (subtotal > 50.00)
+    {
+        return subtotal * 0.10;
+    }
+    return 0.00;
+}
+static double CalcularTotalFinal(double precioBase, double totalExtras, double descuento, double suplemento)
+{
+    double total = (precioBase + totalExtras - descuento) + suplemento;
+    return total < 0 ? 0 : total;
+}
+
+static void MostrarDesglosePrevio(string cliente, string servicio, double precioServ, ArrayList extras, string[] nomExtras, double[] preExtras, double descuento, string modalidad, double sumplemento, double total)
+{
+    Console.WriteLine("\n--- DESGLOSE PREVIO A CONFIRMACION ---");
+    Console.WriteLine($"Cliente: {cliente}");
+    Console.WriteLine($"Servicio: {servicio} -> {precioServ:F2} €");
+    if (extras.Count > 0)
+    {
+        foreach (int idx in extras)
+        {
+            Console.WriteLine($" + Extra: {nomExtras[idx]} -> {preExtras[idx]:F2} €");
+        }
+    }
+    if (descuento > 0)
+    {
+        Console.WriteLine($"Descuento (10% por superar 50€): -{descuento:F2} €");
+    }
+    Console.WriteLine($"Modalidad ({modalidad}): + {sumplemento:F2} €");
+    Console.WriteLine($"TOTAL A PAGAR: {total:F2} €");
+}
+
+static double ValidarPago(double totalPagar)
+{
+    double entregado = 0;
+    while (entregado < totalPagar)
+    {
+        Console.Write("Introduce el importe entregado por el cliente: ");
+        if (!double.TryParse(Console.ReadLine(), out entregado) || entregado < totalPagar)
+        {
+            Console.WriteLine($"Error: Importe insuficiente. Debe ser al menos {totalPagar:F2} €.");
+            entregado = 0;
+        }
+    }
+    return entregado;
+}
+
+static string GenerarJustificante(int num0p, string cliente, string servicio, double precioServ, ArrayList extras, string[] nomExtras, double[] preExtras, double descuento, string modalidad, string motivo, double suplemento, double total, double entregado, double cambio)
+{
+    string texto = "\n========================================\n";
+    texto += $"               TICKET DE PAGO Nº {num0p}\n";
+    texto += "========================================\n";
+    texto += $"Cliente: {cliente}\n";
+    texto += $"Atencion: {modalidad} ({motivo})\n";
+    texto += $"Servicio: {servicio} \t {precioServ:F2} €\n";
+
+    if (extras.Count > 0)
+    {
+        foreach (int idx in extras)
+        {
+            texto += $"Extra: {nomExtras[idx]} \t {preExtras[idx]:F2} €\n";
+        }
+    }
+    else
+    {
+        texto += "Extras: Ninguno\n";
+    }
+    if (descuento > 0)
+    {
+        texto += $"Descuento (10%): \t -{descuento:F2} €\n";
+    }
+    if (suplemento > 0)
+    {
+        texto += $"Suplemento urgencia: \t +{suplemento:F2} €\n";
+    }
+
+    texto += "----------------------------------------\n";
+    texto += $"TOTAL A PAGAR:\t\t\t {total:F2} €\n";
+    texto += $"Entregado:\t\t {entregado:F2} €\n";
+    texto += $"Cambio: \t\t {cambio:F2} €\n";
+    texto += "========================================\n";
+    return texto;
 }
