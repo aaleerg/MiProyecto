@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
 
 //=======================================
 // 1. Catalogo con arrays
@@ -12,6 +14,14 @@ double[] preciosExtras = { 15.00, 20.00, 10.00 };
 
 string [] nombresModalidades = { "Normal", "Urgente" };
 double [] suplementosModalidades = { 0.00, 20.00 };
+
+List<int> listaNumerosOP = new List<int>();
+List<string> listaClientes = new List<string>();
+List<double> listaTotales = new List<double>();
+
+Dictionary<int, string> justificantes = new Dictionary<int, string>();
+
+int[,] matrizActividad = new int[nombresServicios.Length, nombresModalidades.Length];
 
 int contadorOperaciones = 0;
 int opcionMenu;
@@ -52,16 +62,29 @@ do
             contadorOperaciones++;
             string ticket = GenerarJustificante(contadorOperaciones, cliente, nombresServicios[idxServicio], preciosServicios[idxServicio], extrasSeleccionados, nombresExtras, preciosExtras, descuento, nombresModalidades[idxModalidad], motivoUrgencia, suplementosModalidades[idxModalidad], totalPagar, dineroEntregado, cambio);
 
+            listaNumerosOP.Add(contadorOperaciones);
+            listaClientes.Add(cliente);  
+            listaTotales.Add(totalPagar);
+            justificantes.Add(contadorOperaciones, ticket);
+            matrizActividad[idxServicio, idxModalidad]++;
+
             Console.WriteLine(ticket);
             break;
 
         case 2:
-        case 3:
-        case 4:
-            Console.WriteLine("Opción en construcción...");
+            MostrarResumenSesion(listaClientes, listaTotales);
             break;
+
+        case 3:
+            ConsultarHistorial(listaNumerosOP, listaClientes, listaTotales, justificantes);
+            break;
+
+        case 4:
+            MostrarInformeActividad(matrizActividad, nombresServicios, nombresModalidades);
+            break;
+
         case 0:
-            Console.WriteLine("\nSaliendo del programa...");
+            MostrarCierreSesion(listaNumerosOP.Count, listaTotales);
             break;
     }
 
@@ -181,7 +204,7 @@ static double CalcularTotalFinal(double precioBase, double totalExtras, double d
     return total < 0 ? 0 : total;
 }
 
-static void MostrarDesglosePrevio(string cliente, string servicio, double precioServ, ArrayList extras, string[] nomExtras, double[] preExtras, double descuento, string modalidad, double sumplemento, double total)
+static void MostrarDesglosePrevio(string cliente, string servicio, double precioServ, ArrayList extras, string[] nomExtras, double[] preExtras, double descuento, string modalidad, double suplemento, double total)
 {
     Console.WriteLine("\n--- DESGLOSE PREVIO A CONFIRMACION ---");
     Console.WriteLine($"Cliente: {cliente}");
@@ -197,7 +220,7 @@ static void MostrarDesglosePrevio(string cliente, string servicio, double precio
     {
         Console.WriteLine($"Descuento (10% por superar 50€): -{descuento:F2} €");
     }
-    Console.WriteLine($"Modalidad ({modalidad}): + {sumplemento:F2} €");
+    Console.WriteLine($"Modalidad ({modalidad}): + {suplemento:F2} €");
     Console.WriteLine($"TOTAL A PAGAR: {total:F2} €");
 }
 
@@ -252,3 +275,145 @@ static string GenerarJustificante(int num0p, string cliente, string servicio, do
     texto += "========================================\n";
     return texto;
 }
+
+static void MostrarResumenSesion(List<string> clientes, List<double> totales)
+{
+    Console.WriteLine("\n--- RESUMEN DE LA SESIÓN ---");
+    if (totales.Count == 0)
+    {
+        Console.WriteLine("Todavia no se ha realizado ninguna operación.");
+        return;
+    }
+
+    double suma = 0;
+    double maxImporte = totales[0];
+    int indiceMax = 0;
+
+    for (int i = 0; i < totales.Count; i++)
+    {
+        suma += totales[i];
+        if (totales[i] > maxImporte)
+        {
+            maxImporte = totales[i];
+            indiceMax = i;
+        }
+    }
+
+    double media = suma / totales.Count;
+    Console.WriteLine($"Operaciones confirmadas: {totales.Count}");
+    Console.WriteLine($"Recaudacion total: {suma:F2} €");
+    Console.WriteLine($"Importe medio: {media:F2} €");
+    Console.WriteLine($"Operacion mas cara: {maxImporte:F2} € (Cliente: {clientes[indiceMax]})");
+}
+
+static void ConsultarHistorial(List<int> numeros, List<string> clientes, List<double> totales, Dictionary<int, string> justificantes)
+{
+    Console.WriteLine("\n--- HISTORIAL DE OPERACIONES ---");
+    if (numeros.Count == 0)
+    {
+        Console.WriteLine("No hay operaciones registradas en esta sesion.");
+        return;
+    }
+
+    for (int i = 0; i < numeros.Count; i++)
+    {
+        Console.WriteLine($"Op. #{numeros[i]} | Cliente: {clientes[i]} | Total: {totales[i]:F2} €");  
+    }
+
+
+    int opcionSubmenu;
+    do
+    {
+        Console.WriteLine("\n1. Consultar justificante por nº de operacion");
+        Console.WriteLine("2. Filtrar operaciones por nombre de cliente");
+        Console.WriteLine("0. Volver al menu principal");
+        opcionSubmenu = LeerOpcion("Elige una opcion (0-2: ", 0, 2);
+
+        if (opcionSubmenu == 1)
+        {
+            Console.Write("Introduce el nº de operacion: ");
+            if (int.TryParse(Console.ReadLine(), out int numBuscado))
+            {
+                if (justificantes.ContainsKey(numBuscado))
+                {
+                    Console.WriteLine(justificantes[numBuscado]);
+                }
+                else
+                {
+                    Console.WriteLine($"Aviso: No existe ninguna operacion con el numero {numBuscado}.");
+                }
+            }
+            else
+            {
+                Console.WriteLine("Error: Debes introducir un numero entero.");
+            }
+        }
+        else if (opcionSubmenu == 2)
+        {
+            string busqueda = LeerTextoObligatorio("Introduce el nombre (o parte) del cliente a buscar");
+            bool encontrado = false;
+            for (int i = 0; i < clientes.Count; i++)
+            {
+                if (clientes[i].Contains(busqueda, StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine($"-> Op. #{numeros[i]} | Cliente: {clientes[i]} | Total: {totales[i]:F2} €");
+                    encontrado = true;
+                }
+            }
+            if (!encontrado)
+            {
+                Console.WriteLine("No se encontraron operaciones para ese cliente.");
+            }
+        }
+    } while (opcionSubmenu != 0);
+}
+
+static void MostrarInformeActividad(int[,] matriz, string[] servicios, string[] modalidades)
+{
+    Console.WriteLine("\n--- INFORME DE ACTIVIDAD POR SERVICIO Y MODALIDAD ---");
+    int [] totalPorModalidad = new int [modalidades.Length];
+    int totalGeneral = 0;
+
+    Console.Write("Servicio".PadRight(32));
+    for (int c = 0; c < modalidades.Length; c++)
+    {
+        Console.Write(modalidades[c].PadRight(12));
+    }
+    Console.WriteLine("TOTAL");
+
+    for (int f = 0; f < matriz.GetLength(0); f++)
+    {
+        Console.Write(servicios[f].PadRight(32));
+        int sumaFila = 0;
+
+        for (int c = 0; c < matriz.GetLength(1); c++)
+        {
+            int valor = matriz[f, c];
+            Console.Write(valor.ToString().PadRight(12));
+            sumaFila += valor;
+            totalPorModalidad[c] += valor;
+            totalGeneral += valor;
+        }
+        Console.WriteLine(sumaFila);
+    }
+    Console.Write("TOTAL MODALIDAD".PadRight(32));
+    for (int c = 0; c < modalidades.Length; c++)
+    {
+        Console.Write(totalPorModalidad[c].ToString().PadRight(12));
+    }
+    Console.WriteLine(totalGeneral);
+}
+
+static void MostrarCierreSesion(int totalOps, List<double> totales)
+{
+    double recaudacion = 0;
+    for (int i = 0; i < totales.Count; i++)
+    {
+        recaudacion += totales[i];
+    }
+
+    Console.WriteLine("\nCerrando aplicacion...");
+    Console.WriteLine($"Resumen final -> Operaciones: {totalOps} | Ingresos Totales: {recaudacion:F2} €");
+    Console.WriteLine("¡Gracias por utilizar el Taller de Informatica!");
+}
+
