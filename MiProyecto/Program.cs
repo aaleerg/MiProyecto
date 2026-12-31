@@ -56,19 +56,27 @@ do
 
             MostrarDesglosePrevio(cliente, nombresServicios[idxServicio], preciosServicios[idxServicio], extrasSeleccionados,nombresExtras, preciosExtras,descuento, nombresModalidades[idxModalidad], suplementosModalidades[idxModalidad], totalPagar);
 
-            double dineroEntregado = ValidarPago(totalPagar);
-            double cambio = dineroEntregado - totalPagar;
+            if (ConfirmarOperacion("¿Deseas confirmar esta operacion y proceder al cobro? (S/N): "))
+            {
 
-            contadorOperaciones++;
-            string ticket = GenerarJustificante(contadorOperaciones, cliente, nombresServicios[idxServicio], preciosServicios[idxServicio], extrasSeleccionados, nombresExtras, preciosExtras, descuento, nombresModalidades[idxModalidad], motivoUrgencia, suplementosModalidades[idxModalidad], totalPagar, dineroEntregado, cambio);
+                double dineroEntregado = ValidarPago(totalPagar);
+                double cambio = dineroEntregado - totalPagar;
 
-            listaNumerosOP.Add(contadorOperaciones);
-            listaClientes.Add(cliente);  
-            listaTotales.Add(totalPagar);
-            justificantes.Add(contadorOperaciones, ticket);
-            matrizActividad[idxServicio, idxModalidad]++;
+                contadorOperaciones++;
+                string ticket = GenerarJustificante(contadorOperaciones, cliente, nombresServicios[idxServicio], preciosServicios[idxServicio], extrasSeleccionados, nombresExtras, preciosExtras, descuento, nombresModalidades[idxModalidad], motivoUrgencia, suplementosModalidades[idxModalidad], totalPagar, dineroEntregado, cambio);
 
-            Console.WriteLine(ticket);
+                listaNumerosOP.Add(contadorOperaciones);
+                listaClientes.Add(cliente);  
+                listaTotales.Add(totalPagar);
+                justificantes.Add(contadorOperaciones, ticket);
+                matrizActividad[idxServicio, idxModalidad]++;
+
+                Console.WriteLine(ticket);
+            }
+            else
+            {
+                Console.WriteLine("\nOperacion cancelada. No se ha registrado ningun dato en la sesion.");
+            }
             break;
 
         case 2:
@@ -224,15 +232,28 @@ static void MostrarDesglosePrevio(string cliente, string servicio, double precio
     Console.WriteLine($"TOTAL A PAGAR: {total:F2} €");
 }
 
+static bool ConfirmarOperacion(string mensaje)
+{
+    while (true)
+    {
+        Console.Write(mensaje);
+        string resp = Console.ReadLine()!.Trim().ToUpper();
+        if (resp == "S") return true;
+        if (resp == "N") return false;
+        Console.WriteLine("Error: Responde únicamente con 'S' (Sí) o 'N' (No).");
+    }
+}
+
 static double ValidarPago(double totalPagar)
 {
     double entregado = 0;
     while (entregado < totalPagar)
     {
-        Console.Write("Introduce el importe entregado por el cliente: ");
-        if (!double.TryParse(Console.ReadLine(), out entregado) || entregado < totalPagar)
+        Console.Write("Introduce el importe entregado por el cliente (€): ");
+        string entrada = Console.ReadLine()!.Trim().Replace('.', ',');
+        if (!double.TryParse(entrada, out entregado) || entregado < totalPagar)
         {
-            Console.WriteLine($"Error: Importe insuficiente. Debe ser al menos {totalPagar:F2} €.");
+            Console.WriteLine($"Error: Importe insuficiente. Debe cubrir al menos {totalPagar:F2} €.");
             entregado = 0;
         }
     }
